@@ -538,17 +538,20 @@ function renderPlanner(force){
   const hasNick=(docs[me]&&docs[me].nick)||meName;
   el.innerHTML=`  ${hasNick?"":`<div style="margin-bottom:14px">${pickerHTML("pnick",meName)}</div>`}
   <div class="prows">${CH.map((c,i)=>{const d=i+1,t=new Date(Y,11,d);return `<label class="prow${d===today?" now":""}${logged(me,d)?" did":""}"><span class="pd">${DOW[t.getDay()]} ${d}</span><input type="text" data-p="${d}" maxlength="60" value="${esc(planOf(me,d))}" placeholder="${i===0?"e.g. 6am barre class":""}" aria-label="Plan for ${dateLabel(d)}"></label>`}).join("")}</div>
-  <div class="btns"><button type="button" class="btn" id="psave" ${pSaving?"disabled":""}>Save my plan</button></div><div class="msg">${esc(pMsg)}</div>`;
+  <div class="btns"><button type="button" class="btn" id="psave" ${pSaving?"disabled":""}>Save my plan</button><span class="hint" style="margin-left:10px">Plans save automatically as you type.</span></div><div class="msg">${esc(pMsg)}</div>`;
 }
-async function savePlan(){
-  if(!db||!me||pSaving)return;
+let pTimer=null,pAgain=false;
+async function savePlan(auto){
+  if(!db||!me)return;if(pSaving){pAgain=true;return}
   const plan={};document.querySelectorAll("[data-p]").forEach(i=>{const v=i.value.trim().slice(0,60);if(v)plan[i.dataset.p]=v});
   const nick=((docs[me]&&docs[me].nick)||($("pnick")&&$("pnick").value)||meName||"").trim().slice(0,30);
   if(!nick){pMsg="Add your name so friends know it's you.";pDirty=false;renderPlanner(true);return}
-  pSaving=true;
-  try{await db.collection("logs").doc(me).set({nick,days:(docs[me]&&docs[me].days)||{},opened:(docs[me]&&docs[me].opened)||{},plan,goal:(docs[me]&&docs[me].goal)||""});pMsg="Plan saved.";pDirty=false}
+  pSaving=true;const pm=document.querySelector("#planner .msg");if(auto&&pm)pm.textContent="Saving…";
+  try{await db.collection("logs").doc(me).set({nick,days:(docs[me]&&docs[me].days)||{},opened:(docs[me]&&docs[me].opened)||{},plan,goal:(docs[me]&&docs[me].goal)||""});pMsg="Plan saved.";if(!auto)pDirty=false}
   catch(e){if(e&&e.code==="invalid_argument")canWrite=false;pMsg="Couldn't save. Try again in a moment."}
-  pSaving=false;render();renderPlanner(true);
+  pSaving=false;
+  if(auto){const m=document.querySelector("#planner .msg");if(m)m.textContent=pMsg==="Plan saved."?"Saved automatically.":pMsg;renderDoors();renderPanel();renderBoard()}else{render();renderPlanner(true)}
+  if(pAgain){pAgain=false;savePlan(true)}
 }
 function readDraft(){if(!draft)return;const g=id=>$(id);if(g("mins"))draft.mins=g("mins").value;if(g("wnote"))draft.note=g("wnote").value;if(g("cc"))draft.cc=g("cc").value;if(g("steps"))draft.steps=g("steps").value;if(g("goal"))draft.goal=g("goal").value;if(g("nick"))draft.nick=g("nick").value}
 
@@ -597,7 +600,7 @@ document.addEventListener("change",async e=>{if(e.target.id!=="proof"||!assets||
   try{const blob=await shrink(f);const r=await assets.upload(blob,blob.type?undefined:{type:"image/jpeg"});draft.proof=r.id;msg="Photo added."}
   catch(err){const c=err&&err.code;msg=c==="too_large"?"That image is too big. Try a smaller screenshot.":c==="unsupported_type"?"Use a PNG or JPG screenshot.":c==="rate_limited"?"Slow down a sec, then try again.":"Couldn't upload. Try again in a moment."}
   uploading=false;renderPanel()});
-document.addEventListener("input",e=>{if(e.target.closest("#planner")){pDirty=true;pMsg=""}});
+document.addEventListener("input",e=>{if(e.target.closest("#planner")){pDirty=true;pMsg="";if(e.target.dataset.p){clearTimeout(pTimer);pTimer=setTimeout(()=>savePlan(true),1200)}}});
 document.addEventListener("submit",e=>{e.preventDefault();save(false)});
 
 function snow(){const s=$("deco");const W=s.clientWidth,H=s.clientHeight;let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;let out="";
