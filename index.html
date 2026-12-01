@@ -197,6 +197,22 @@ td.stc{font-size:13px!important;color:var(--mute)}
 .gcard p{color:var(--mute);margin:8px 0 16px}
 .gcard .chip{font-size:16px;padding:10px 16px}
 .gother{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:16px}
+.prog{display:flex;gap:6px;margin:2px 0 4px}
+.prog span{flex:1;text-align:center;font-size:13px;font-weight:700;padding:8px 4px;border-radius:10px;border:1px dashed var(--line);color:var(--mute)}
+.prog span.ok{background:var(--sage);border:1px solid transparent;color:var(--green)}
+.sec{border-top:1px dashed var(--line);padding-top:14px;margin-top:14px}
+.sech{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;margin-bottom:10px}
+.sech b{font-size:16px}
+.okp{margin-left:auto;background:var(--sage);color:var(--green);font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px}
+.did{margin:0;font-size:15px}
+.linkb{background:none;border:0;color:var(--mute);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:4px}
+.wrow{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.wrow span{flex:1;min-width:0}.wrow small{display:block;color:var(--mute)}
+.addw{background:light-dark(#fbf8f1,#0f1d16);border-radius:14px;padding:12px}
+.btn.sm{padding:10px 18px;min-height:42px;margin-top:12px}
+.phs{display:flex;gap:4px}
+.door .need{font-size:10px;font-weight:800;background:var(--gold);color:#2a1a00;padding:2px 7px;border-radius:99px;white-space:nowrap}
+td .c.part{background:transparent;box-shadow:inset 0 0 0 4px var(--pc)}
 .req{font-weight:500;font-size:12px;color:var(--red);margin-left:6px}
 .empty{padding:32px;text-align:center;color:var(--mute)}
 .note{font-size:13px;color:var(--mute);margin-top:22px}
@@ -275,7 +291,7 @@ td.stc{font-size:13px!important;color:var(--mute)}
     <p class="lead" id="boardLead">Checking it twice.</p>
     <div class="sleigh" id="sleigh"></div>
     <div class="scroll" id="board"></div>
-    <div class="legend"><span><i style="background:var(--green)"></i>Worked out</span><span><i style="background:var(--green);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold)"></i>Did the built-in challenge</span><span><i style="border:2px dashed var(--green)"></i>Planned</span><span>Titles update live. Santa is watching.</span></div>
+    <div class="legend"><span><i style="background:var(--green)"></i>Worked out</span><span><i style="background:var(--green);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold)"></i>Did the built-in challenge</span><span><i style="box-shadow:inset 0 0 0 4px var(--green)"></i>In progress</span><span><i style="border:2px dashed var(--green)"></i>Planned</span><span>Titles update live. Santa is watching.</span></div>
     <p class="note" id="note"></p>
   </div>
 </section>
@@ -347,8 +363,12 @@ function nameOf(id){if(String(id).startsWith("r:"))return id.slice(2);const d=do
 function colorOf(id){const n=String(id).startsWith("r:")?id.slice(2):docs[id]&&docs[id].nick;const k=rIdx(n);if(k>=0)return PAL[k];return (profs[id]&&profs[id].color)||"#0e5a45"}
 function planOf(id,d){const p=docs[id]&&docs[id].plan;return (p&&p[d])||""}
 function people(){return Object.keys(docs).filter(id=>{const x=docs[id];return x&&(Object.keys(x.days||{}).length||Object.keys(x.plan||{}).length||id===me)}).sort((a,b)=>count(b)-count(a)||nameOf(a).localeCompare(nameOf(b)))}
-function count(id){return Object.keys((docs[id]&&docs[id].days)||{}).length}
-function logged(id,d){return docs[id]&&docs[id].days&&docs[id].days[d]}
+function dayOf(id,d){return docs[id]&&docs[id].days&&docs[id].days[d]}
+function wos(l){if(!l)return[];if(Array.isArray(l.workouts))return l.workouts;return (l.type||l.mins||l.note||l.proof)?[{type:l.type||"",mins:l.mins||"",note:l.note||"",proof:l.proof||""}]:[]}
+function hasCh(l){return !!(l&&(l.ch||l.cc))}
+function logged(id,d){const l=dayOf(id,d);return l&&hasCh(l)&&wos(l).length?l:null}
+function started(id,d){const l=dayOf(id,d);return l&&(hasCh(l)||wos(l).length||l.steps)?l:null}
+function count(id){let n=0;for(let d=1;d<=24;d++)if(logged(id,d))n++;return n}
 function streak(id){let d=Math.min(today,24);if(d<1)return 0;if(!logged(id,d))d--;let s=0;while(d>=1&&logged(id,d)){s++;d--}return s}
 function dateLabel(d){const t=new Date(Y,11,d);return DOW[t.getDay()]+", "+MON[11]+" "+d}
 
@@ -361,15 +381,15 @@ function boxSVG(kind){
   return `<svg class="box" viewBox="8 2 84 70" aria-hidden="true">${paper}${kind==="missed"?coal:""}${box}${kind==="missed"?`<text x="50" y="59.5" text-anchor="middle" font-family="Unbounded,sans-serif" font-weight="700" font-size="7.5" fill="#4a4f55" letter-spacing=".5">COAL</text>`:""}${kind==="done"?star:""}</svg>`}
 function renderDoors(){
   const ids=people();
-  $("doors").innerHTML=CH.map((c,i)=>{const d=i+1,open=d<=today,mine=open&&me&&logged(me,d);
+  $("doors").innerHTML=CH.map((c,i)=>{const d=i+1,open=d<=today,mine=open&&me&&logged(me,d),part=open&&me&&!mine&&started(me,d);
     const who=ids.filter(id=>logged(id,d));
     const dots=who.slice(0,6).map(id=>`<i style="background:${esc(colorOf(id))}"></i>`).join("")+(who.length>6?`<em>+${who.length-6}</em>`:"");
-    const wrapped=d===today&&!mine&&!isOpened(d);
+    const wrapped=d===today&&!mine&&!part&&!isOpened(d);
     const state=!open?"locked":wrapped?"wrapped":mine?"done":d<today?"missed":"pending";
     const cls=["door","w"+(i%5),state,d===today?"today":"",d===sel?"sel":""].join(" ");
     const rot=(((d*37)%9)-4)*.45;
     const label=`Day ${d}`+(state==="locked"?", opens "+dateLabel(d):state==="wrapped"?", tap to unwrap":state==="done"?", done":state==="missed"?", missed":", open");
-    const inner=state==="locked"||state==="wrapped"?"":`<span class="dtop"><span class="n">${d}</span>${state==="done"?'<span class="ck">✓</span>':state==="missed"?'<span class="miss">missed</span>':""}</span><span class="dots">${dots}</span>${boxSVG(state)}`;
+    const inner=state==="locked"||state==="wrapped"?"":`<span class="dtop"><span class="n">${d}</span>${state==="done"?(mine.steps?'<span class="ck">✓</span>':'<span class="need">+ steps</span>'):state==="missed"?'<span class="miss">missed</span>':part?'<span class="need">in progress</span>':""}</span><span class="dots">${dots}</span>${boxSVG(state)}`;
     const paper=state==="locked"||state==="wrapped"?`<span class="paper"><span class="pl"></span><span class="pr"></span><span class="ribv"></span><span class="ribh"></span>${BOW}<span class="tag">${d}</span>${state==="wrapped"?'<span class="spk s1"></span><span class="spk s2"></span><span class="spk s3"></span><span class="spk s4"></span><span class="tap">Tap to unwrap!</span>':""}</span>`:"";
     return `<button class="${cls}" style="--r:${rot}deg" data-d="${d}" aria-label="${label}">${inner}${paper}</button>`}).join("");
 }
@@ -379,30 +399,35 @@ function renderPanel(){
   let h=`<h2>Day ${d}</h2><div class="date">${dateLabel(d)}${d===today?" · today":""}</div>`;
   const plan=me&&planOf(me,d)?`<div class="myplan">Your plan: <b>${esc(planOf(me,d))}</b></div>`:"";
   if(!open){$("panel").innerHTML=h+`<div class="surprise"><b>Still wrapped.</b><span>This gift opens ${dateLabel(d)}. No peeking!</span></div>`+plan+whoHTML(d);return}
-  if(d===today&&!(me&&logged(me,d))&&!isOpened(d)){$("panel").innerHTML=h+`<div class="surprise"><b>A present is waiting.</b><span>Unwrap it to see the challenge.</span><button type="button" class="btn" data-unwrap="${d}" style="margin-top:12px">Unwrap Day ${d}</button></div>`+plan+whoHTML(d);return}
+  if(d===today&&!(me&&started(me,d))&&!isOpened(d)){$("panel").innerHTML=h+`<div class="surprise"><b>A present is waiting.</b><span>Unwrap it to see the challenge.</span><button type="button" class="btn" data-unwrap="${d}" style="margin-top:12px">Unwrap Day ${d}</button></div>`+plan+whoHTML(d);return}
   h+=`<div class="chal"><small class="kick">${isNML(c)?"NML Challenge":"Weekend challenge"}</small><b>${esc(c[0])}</b><p>${esc(c[1])}</p>${c[2]&&/^https:\/\//.test(c[2])?`<p><a href="${esc(c[2])}" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">${esc(c[3]||"Open link")} →</a></p>`:""}</div>`;
-  if(me&&planOf(me,d)&&!logged(me,d))h+=`<div class="myplan">Your plan: <b>${esc(planOf(me,d))}</b></div>`;
+  if(me&&planOf(me,d)&&!started(me,d))h+=`<div class="myplan">Your plan: <b>${esc(planOf(me,d))}</b></div>`;
   if(c[0]==="Holiday Deck")h+=deckHTML();
   const mine=me?logged(me,d):null;
   if(status==="ready"&&me&&canWrite!==false){
-    if(!draft||draft.d!==d)draft={d,ch:mine?!!mine.ch:true,cc:mine?mine.cc||"":"",steps:mine?mine.steps||"":"",goal:(docs[me]&&docs[me].goal)||"",proof:mine?mine.proof||"":"",type:mine?mine.type||"":"",mins:mine?mine.mins||"":"",note:mine?mine.note||"":planOf(me,d),nick:(docs[me]&&docs[me].nick)||meName||""};
-    h+=`<form id="f">`;
+    const L=dayOf(me,d)||{},WS=wos(L),chDone=hasCh(L),chLabel=(isNML(c)?"NML Challenge":"Today's challenge")+": "+c[0];
+    if(!draft||draft.d!==d)draft={d,ch:true,cc:"",wtype:"",wmins:"",wnote:WS.length?"":planOf(me,d),proof:"",steps:L.steps||"",goal:(docs[me]&&docs[me].goal)||"",nick:(docs[me]&&docs[me].nick)||meName||""};
+    h+=`<div id="f">`;
     if(!(docs[me]&&docs[me].nick)&&!meName)h+=pickerHTML("nick",draft.nick);
-    h+=`<label class="l">Your challenge <span class="req">required</span></label>
-    <div class="chips"><button type="button" class="chip star" data-ch="1" aria-pressed="${draft.ch}">★ ${isNML(c)?"NML Challenge":"Today's challenge"}: ${esc(c[0])}</button><button type="button" class="chip" data-ch="0" aria-pressed="${!draft.ch}">My own challenge</button></div>
-    ${draft.ch?"":`<input type="text" id="cc" maxlength="60" value="${esc(draft.cc)}" placeholder="e.g. 1 min of jumping jacks" style="margin-top:8px" aria-label="Your own challenge">`}
-    <label class="l">Your workout</label>
-    <div class="chips">${TYPES.map(t=>`<button type="button" class="chip" data-type="${t}" aria-pressed="${draft.type===t}">${t}</button>`).join("")}</div>
-    <div class="row2" style="margin-top:12px"><div><label class="l" for="mins" style="margin-top:0">Minutes</label><input type="number" id="mins" min="0" max="600" inputmode="numeric" value="${esc(draft.mins)}"></div>
-    <div><label class="l" for="wnote" style="margin-top:0">Note (optional)</label><input type="text" id="wnote" maxlength="80" value="${esc(draft.note)}" placeholder="e.g. Winter Arc day 3"></div></div>
-    <label class="l">Steps <span class="req">required</span></label>
-    <div class="row2b"><div><label class="sl" for="steps">Today's steps</label><input type="number" id="steps" min="0" max="200000" inputmode="numeric" value="${esc(draft.steps)}" placeholder="Today's steps" aria-label="Today's steps"></div><div><label class="sl" for="goal">Daily goal</label><input type="number" id="goal" min="0" max="100000" inputmode="numeric" value="${esc(draft.goal)}" placeholder="Your daily goal" aria-label="Your daily step goal"></div></div>
-    <div class="hint">${draft.goal?`Your goal: ${fmt(draft.goal)} steps a day. Change it anytime.`:"Set your daily step goal once. It's saved for every day."}</div>
-    <label class="l">Pics or it didn't happen <span class="enc">encouraged</span></label>
-    ${assets?`<div class="proofbox">${draft.proof?`<img src="${BLOB(esc(draft.proof))}" alt="Your workout photo" class="pthumb" data-lb="${esc(draft.proof)}">`:""}<label class="btn ghost upbtn">${uploading?"Uploading…":draft.proof?"Replace photo":"Add screenshot or selfie"}<input type="file" id="proof" accept="image/*" hidden ${uploading?"disabled":""}></label></div>
-    <div class="hint">A screenshot of your activity screen, or a sweaty selfie if you don't have one.</div>`:`<div class="hint">Photo uploads aren't available right now.</div>`}
-    <div class="btns"><button class="btn" id="save" ${saving||uploading?"disabled":""}>${mine?"Update":"Mark it done"}</button>${mine?`<button type="button" class="btn ghost" id="undo" ${saving?"disabled":""}>Remove my log</button>`:""}</div>
-    <div class="msg" id="msg">${esc(msg)}</div></form>`;
+    h+=`<div class="prog"><span class="${chDone?"ok":""}">${chDone?"✓ ":""}Challenge</span><span class="${WS.length?"ok":""}">${WS.length?"✓ ":""}Workout</span><span class="${L.steps?"ok":""}">${L.steps?"✓ ":""}Steps</span></div>`;
+    h+=`<div class="sec"><div class="sech"><b>1. Challenge</b><small class="req">required</small>${chDone?`<span class="okp">Done</span>`:""}</div>`;
+    if(chDone)h+=`<p class="did">✓ ${esc(L.ch?chLabel:"My own: "+L.cc)} <button type="button" class="linkb" data-act="unch">Undo</button></p>`;
+    else h+=`<div class="chips"><button type="button" class="chip star" data-ch="1" aria-pressed="${draft.ch}">★ ${esc(chLabel)}</button><button type="button" class="chip" data-ch="0" aria-pressed="${!draft.ch}">My own challenge</button></div>
+      ${draft.ch?"":`<input type="text" id="cc" maxlength="60" value="${esc(draft.cc)}" placeholder="e.g. 1 min of jumping jacks" style="margin-top:8px" aria-label="Your own challenge">`}
+      <button type="button" class="btn sm" data-act="ch" ${saving?"disabled":""}>Challenge done</button>`;
+    h+=`</div><div class="sec"><div class="sech"><b>2. Workouts</b><small class="hint" style="margin:0">log each one as you go</small>${WS.length?`<span class="okp">${WS.length} logged</span>`:""}</div>`;
+    h+=WS.map((w,k)=>`<div class="wrow">${w.proof&&/^[0-9a-f]{32}$/.test(w.proof)?`<img src="${BLOB(w.proof)}" alt="Workout photo" class="pmini" data-lb="${w.proof}">`:""}<span><b>${esc(w.type||"Workout")}</b>${w.mins?` · ${esc(w.mins)} min`:""}${w.note?`<small>${esc(w.note)}</small>`:""}</span><button type="button" class="linkb" data-act="delw" data-i="${k}">Remove</button></div>`).join("");
+    h+=`<div class="addw"><div class="chips">${TYPES.map(t=>`<button type="button" class="chip" data-type="${t}" aria-pressed="${draft.wtype===t}">${t}</button>`).join("")}</div>
+      <div class="row2" style="margin-top:10px"><div><label class="sl" for="wmins">Minutes</label><input type="number" id="wmins" min="0" max="600" inputmode="numeric" value="${esc(draft.wmins)}"></div>
+      <div><label class="sl" for="wnote">Note (optional)</label><input type="text" id="wnote" maxlength="80" value="${esc(draft.wnote)}" placeholder="e.g. Winter Arc day 3"></div></div>
+      ${assets?`<div class="proofbox" style="margin-top:10px">${draft.proof?`<img src="${BLOB(esc(draft.proof))}" alt="Your workout photo" class="pthumb" data-lb="${esc(draft.proof)}">`:""}<label class="btn ghost upbtn">${uploading?"Uploading…":draft.proof?"Replace photo":"Add pic (encouraged)"}<input type="file" id="proof" accept="image/*" hidden ${uploading?"disabled":""}></label></div>
+      <div class="hint">Pics or it didn't happen: an activity screenshot or a sweaty selfie.</div>`:""}
+      <button type="button" class="btn sm" data-act="addw" ${saving||uploading?"disabled":""}>${WS.length?"Log another workout":"Log workout"}</button></div></div>`;
+    h+=`<div class="sec"><div class="sech"><b>3. Steps</b><small class="hint" style="margin:0">finish the day</small>${L.steps?`<span class="okp">${fmt(L.steps)}</span>`:""}</div>
+      <div class="row2b"><div><label class="sl" for="steps">Today's steps</label><input type="number" id="steps" min="0" max="200000" inputmode="numeric" value="${esc(draft.steps)}" placeholder="Total for the day"></div><div><label class="sl" for="goal">Daily goal</label><input type="number" id="goal" min="0" max="100000" inputmode="numeric" value="${esc(draft.goal)}" placeholder="Your daily goal"></div></div>
+      <div class="hint">${L.steps?"Update it anytime before bed.":"Add your total before bed. You can update it later."}</div>
+      <button type="button" class="btn sm" data-act="steps" ${saving?"disabled":""}>${L.steps?"Update steps":"Save steps"}</button></div>
+    <div class="msg" id="msg">${esc(msg)}</div></div>`;
   }else if(status==="loading"){h+=`<p class="lockmsg">Loading the board…</p>`}
   else if(status==="slow"){h+=`<p class="lockmsg">Can't reach the board yet. It will appear when the connection catches up.</p>`}
   else{h+=`<p class="lockmsg">Pick your name at the top to start logging.</p>`}
@@ -410,14 +435,14 @@ function renderPanel(){
   $("panel").innerHTML=h;
 }
 function whoHTML(d){
-  const all=people(),ids=all.filter(id=>logged(id,d)),pl=all.filter(id=>!logged(id,d)&&planOf(id,d));
-  const li=(id,txt,l)=>{const g=docs[id]&&+docs[id].goal,st=l&&+l.steps;return `<li><i style="background:${esc(colorOf(id))}"></i><span><b>${esc(nameOf(id))}</b>${id===me?" (you)":""} <small>${esc(txt)}</small>${st?`<small class="stp${g&&st>=g?" hit":""}">${fmt(st)} steps${g?(st>=g?" · goal smashed":` of ${fmt(g)}`):""}</small>`:""}</span>${l&&l.proof&&/^[0-9a-f]{32}$/.test(l.proof)?`<img class="pmini" src="${BLOB(l.proof)}" alt="${esc(nameOf(id))}'s workout photo" data-lb="${l.proof}">`:""}</li>`};
+  const all=people(),ids=all.filter(id=>started(id,d)),pl=all.filter(id=>!started(id,d)&&planOf(id,d));
+  const li=(id,txt,l)=>{const g=docs[id]&&+docs[id].goal,st=l&&+l.steps,ph=wos(l).map(w=>w.proof).filter(x=>x&&/^[0-9a-f]{32}$/.test(x));return `<li><i style="background:${esc(colorOf(id))}"></i><span><b>${esc(nameOf(id))}</b>${id===me?" (you)":""} <small>${esc(txt)}</small>${st?`<small class="stp${g&&st>=g?" hit":""}">${fmt(st)} steps${g?(st>=g?" · goal smashed":` of ${fmt(g)}`):""}</small>`:l&&logged(id,d)?`<small class="stp">steps coming later</small>`:""}</span>${ph.length?`<span class="phs">${ph.slice(0,3).map(x=>`<img class="pmini" src="${BLOB(x)}" alt="${esc(nameOf(id))}'s workout photo" data-lb="${x}">`).join("")}</span>`:""}</li>`};
+  const desc=l=>[l.ch?(isNML(CH[d-1])?"★ NML Challenge":"★ Today's challenge"):l.cc?"Challenge: "+l.cc:"",wos(l).map(w=>[w.type||"Workout",w.mins?w.mins+" min":""].filter(Boolean).join(" ")).join(", ")].filter(Boolean).join(" · ")||"Getting started";
   let h="";
-  if(d<=today)h+=`<div class="who"><h3>${ids.length?ids.length+" moved on day "+d:"No one has logged day "+d+" yet"}</h3><ul>${ids.map(id=>{const l=logged(id,d);return li(id,[l.ch?(isNML(CH[d-1])?"★ NML Challenge":"★ Today's challenge"):l.cc?"Challenge: "+l.cc:"",l.type||"",l.mins?l.mins+" min":"",l.note||""].filter(Boolean).join(" · "),l)}).join("")}</ul></div>`;
+  if(d<=today)h+=`<div class="who"><h3>${ids.length?ids.length+" moving on day "+d:"No one has logged day "+d+" yet"}</h3><ul>${ids.map(id=>li(id,desc(started(id,d)),started(id,d))).join("")}</ul></div>`;
   if(pl.length)h+=`<div class="who"><h3>Planned</h3><ul>${pl.map(id=>li(id,planOf(id,d))).join("")}</ul></div>`;
   return h;
 }
-
 function rows(){const ids=people();const c=new Set(ids.map(id=>nameOf(id).trim().toLowerCase()));return ids.concat(ROSTER.filter(r=>!c.has(r.toLowerCase())).map(r=>"r:"+r))}
 function stepsOf(id){return Object.values((docs[id]&&docs[id].days)||{}).reduce((a,l)=>a+(+(l&&l.steps)||0),0)}
 const fmtK=n=>n>=1000?(n/1000).toFixed(n>=100000?0:1).replace(/\.0$/,"")+"k":String(n);
@@ -453,7 +478,7 @@ function renderBoard(){
   const champ=ids.slice().sort((a,b)=>chCount(b)-chCount(a))[0];const champN=champ?chCount(champ):0;
   let h=`<table><thead><tr><th class="nm">May Muscle Mom</th>${CH.map((_,i)=>`<th class="${i+1===today?"td":""}">${i+1}</th>`).join("")}<th>Total</th><th>Streak</th><th>Steps</th></tr></thead><tbody>`;
   h+=ranked.map((id,rk)=>{const ph=String(id).startsWith("r:");const t=titleOf(id,rk,top);
-    return `<tr class="${ph?"ph":""}"><td class="nm"><i style="background:${esc(colorOf(id))}"></i>${esc(nameOf(id))}${id===me?" (you)":""}<small class="ttl${t==="Head Elf"?" crown":""}">${esc(t)}${!ph&&id===champ&&champN>=3?" · Challenge champ":""}</small>${ph?"":`<small class="mtot">${count(id)} days · ${streak(id)} streak · ${fmtK(stepsOf(id))} steps</small>`}</td>${CH.map((_,i)=>{const l=!ph&&logged(id,i+1);return `<td><div class="c${l?" on":""}${l&&l.ch?" ch":""}${!l&&!ph&&planOf(id,i+1)?" pl":""}" style="--pc:${esc(colorOf(id))}" title="${l?esc("Day "+(i+1)+": "+[l.ch?"Challenge":"",l.type||""].filter(Boolean).join(", ")):!ph&&planOf(id,i+1)?esc("Planned: "+planOf(id,i+1)):""}"></div></td>`}).join("")}<td class="tot">${ph?"":count(id)}</td><td class="tot">${ph?"":streak(id)}</td><td class="tot stc">${ph?"":fmtK(stepsOf(id))}</td></tr>`}).join("");
+    return `<tr class="${ph?"ph":""}"><td class="nm"><i style="background:${esc(colorOf(id))}"></i>${esc(nameOf(id))}${id===me?" (you)":""}<small class="ttl${t==="Head Elf"?" crown":""}">${esc(t)}${!ph&&id===champ&&champN>=3?" · Challenge champ":""}</small>${ph?"":`<small class="mtot">${count(id)} days · ${streak(id)} streak · ${fmtK(stepsOf(id))} steps</small>`}</td>${CH.map((_,i)=>{const l=!ph&&logged(id,i+1);return `<td><div class="c${l?" on":""}${l&&l.ch?" ch":""}${!l&&!ph&&started(id,i+1)?" part":""}${!l&&!ph&&!started(id,i+1)&&planOf(id,i+1)?" pl":""}" style="--pc:${esc(colorOf(id))}" title="${l?esc("Day "+(i+1)+": "+[l.ch?"Challenge":"",...wos(l).map(w=>w.type)].filter(Boolean).join(", ")):!ph&&planOf(id,i+1)?esc("Planned: "+planOf(id,i+1)):""}"></div></td>`}).join("")}<td class="tot">${ph?"":count(id)}</td><td class="tot">${ph?"":streak(id)}</td><td class="tot stc">${ph?"":fmtK(stepsOf(id))}</td></tr>`}).join("");
   $("board").innerHTML=h+"</tbody></table>";
 }
 
@@ -481,7 +506,7 @@ function deckHTML(){
   ${dr.length?`<div class="mini">${dr.map(c=>`<span class="${isRed(c)?"red":"blk"}">${c.r}${c.s}</span>`).join("")}</div>`:""}</div>`;
 }
 function drawCard(){readDraft();if(!deck)newDeck();if(deck.drawn.length>=10)return;deck.drawn.push(deck.left.pop());fresh=true;
-  if(deck.drawn.length===10&&draft){const dr=deck.drawn;const sq=dr.filter(isRed).reduce((s,c)=>s+cval(c),0),pu=dr.filter(c=>!isRed(c)).reduce((s,c)=>s+cval(c),0);draft.ch=true;if(!draft.note)draft.note=`${sq} squats, ${pu} push-ups`}
+  if(deck.drawn.length===10&&draft){const dr=deck.drawn;const sq=dr.filter(isRed).reduce((s,c)=>s+cval(c),0),pu=dr.filter(c=>!isRed(c)).reduce((s,c)=>s+cval(c),0);draft.ch=true;draft.wnote=`${sq} squats, ${pu} push-ups`;msg="Deck done! Tap Challenge done."}
   renderPanel();fresh=false}
 /* ---------- festive FX ---------- */
 const RM=matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -553,23 +578,33 @@ async function savePlan(auto){
   if(auto){const m=document.querySelector("#planner .msg");if(m)m.textContent=pMsg==="Plan saved."?"Saved automatically.":pMsg;renderDoors();renderPanel();renderBoard()}else{render();renderPlanner(true)}
   if(pAgain){pAgain=false;savePlan(true)}
 }
-function readDraft(){if(!draft)return;const g=id=>$(id);if(g("mins"))draft.mins=g("mins").value;if(g("wnote"))draft.note=g("wnote").value;if(g("cc"))draft.cc=g("cc").value;if(g("steps"))draft.steps=g("steps").value;if(g("goal"))draft.goal=g("goal").value;if(g("nick"))draft.nick=g("nick").value}
+function readDraft(){if(!draft)return;const g=id=>$(id);if(g("wmins"))draft.wmins=g("wmins").value;if(g("wnote"))draft.wnote=g("wnote").value;if(g("cc"))draft.cc=g("cc").value;if(g("steps"))draft.steps=g("steps").value;if(g("goal"))draft.goal=g("goal").value;if(g("nick"))draft.nick=g("nick").value}
 
-async function save(remove){
+async function act(kind,arg,btn){
   if(!db||!me||saving)return;readDraft();
-  const d=draft.d;
-  if(!remove&&!draft.ch&&!String(draft.cc||"").trim()){msg="A challenge is required. Use today's or type your own.";renderPanel();return}
-  const nick=((docs[me]&&docs[me].nick)||draft.nick||"").trim().slice(0,30);
-  if(!remove&&!nick){msg="Add your name so friends know it's you.";renderPanel();return}
-  const stepsN=Math.max(0,Math.min(200000,parseInt(draft.steps)||0)),goalN=Math.max(0,Math.min(100000,parseInt(draft.goal)||0));
-  if(!remove&&!stepsN){msg="Log your steps for today.";renderPanel();return}
-  if(!remove&&!goalN){msg="Add your daily step goal.";renderPanel();return}
+  const d=draft.d,nick=((docs[me]&&docs[me].nick)||draft.nick||meName||"").trim().slice(0,30);
+  if(!nick){msg="Add your name so friends know it's you.";renderPanel();return}
   const days=JSON.parse(JSON.stringify((docs[me]&&docs[me].days)||{}));
-  if(remove)delete days[d];else days[d]={ch:!!draft.ch,cc:draft.ch?"":String(draft.cc||"").trim().slice(0,60),type:draft.type||"",steps:stepsN,proof:draft.proof,mins:Math.max(0,Math.min(600,parseInt(draft.mins)||0))||"",note:(draft.note||"").trim().slice(0,80),at:Date.now()};
-  const sb=$("save"),r0=sb?sb.getBoundingClientRect():null;
+  const old=days[d]||{},day={ch:!!old.ch,cc:old.cc||"",workouts:wos(old),steps:old.steps||"",at:Date.now()};
+  const wasDone=!!logged(me,d);let goal=(docs[me]&&docs[me].goal)||"",okMsg="Saved.",stepWin=false;
+  if(kind==="ch"){const cc=String(draft.cc||"").trim().slice(0,60);if(!draft.ch&&!cc){msg="Type your own challenge, or pick today's.";renderPanel();return}day.ch=!!draft.ch;day.cc=draft.ch?"":cc;okMsg="Challenge done!"}
+  if(kind==="unch"){day.ch=false;day.cc="";okMsg="Challenge cleared."}
+  if(kind==="addw"){const mins=Math.max(0,Math.min(600,parseInt(draft.wmins)||0))||"";if(!draft.wtype){msg="Pick what kind of workout it was.";renderPanel();return}
+    day.workouts.push({type:draft.wtype,mins,note:String(draft.wnote||"").trim().slice(0,80),proof:draft.proof||"",at:Date.now()});okMsg="Workout logged!"}
+  if(kind==="delw"){day.workouts.splice(+arg,1);okMsg="Workout removed."}
+  if(kind==="steps"){const st=Math.max(0,Math.min(200000,parseInt(draft.steps)||0)),g=Math.max(0,Math.min(100000,parseInt(draft.goal)||0));
+    if(!st){msg="Add your step total for the day.";renderPanel();return}if(!g){msg="Add your daily step goal (just once).";renderPanel();return}
+    day.steps=st;goal=g;okMsg="Steps saved!";stepWin=st>=g&&!(old.steps>=g)}
+  if(!day.ch&&!day.cc&&!day.workouts.length&&!day.steps)delete days[d];else days[d]=day;
+  const r0=btn?btn.getBoundingClientRect():null;
   saving=true;msg="Saving…";renderPanel();
-  try{await db.collection("logs").doc(me).set({nick,days,opened:(docs[me]&&docs[me].opened)||{},plan:(docs[me]&&docs[me].plan)||{},goal:remove?((docs[me]&&docs[me].goal)||""):goalN});msg=remove?"Removed.":"Done! Nice work.";draft=null;if(!remove)setTimeout(()=>celebrate(d,r0),60)}
-  catch(e){if(e&&e.code==="invalid_argument"){canWrite=false;msg=""}else msg="Couldn't save. Try again in a moment."}
+  try{await db.collection("logs").doc(me).set({nick,days,opened:(docs[me]&&docs[me].opened)||{},plan:(docs[me]&&docs[me].plan)||{},goal});msg=okMsg;
+    if(kind==="addw"){draft.wtype="";draft.wmins="";draft.wnote="";draft.proof=""}
+    const nowDone=!!(days[d]&&hasCh(days[d])&&days[d].workouts.length);
+    if(nowDone&&!wasDone){msg=day.steps?"Day complete!":"Day done! Add your steps before bed.";setTimeout(()=>celebrate(d,r0),60)}
+    else if(stepWin){setTimeout(()=>{if(r0)burst(r0.left+r0.width/2,r0.top,60);jingle(false);toast("Step goal smashed!")},60)}
+    else if(kind==="addw"||kind==="ch"){setTimeout(()=>{if(r0)burst(r0.left+r0.width/2,r0.top,30)},60)}}
+  catch(e){msg="Couldn't save. Try again in a moment."}
   saving=false;render();
 }
 
@@ -583,8 +618,8 @@ document.addEventListener("click",e=>{
   const lbi=e.target.closest("[data-lb]");if(lbi){const L=$("lb");L.querySelector("img").src=BLOB(lbi.dataset.lb);L.hidden=false;return}
   if(e.target.closest("#lb")){$("lb").hidden=true;return}
   const chb=e.target.closest("[data-ch]");if(chb){readDraft();draft.ch=chb.dataset.ch==="1";renderPanel();if(!draft.ch&&$("cc"))$("cc").focus();return}
-  const t=e.target.closest("[data-type]");if(t){readDraft();draft.type=draft.type===t.dataset.type?"":t.dataset.type;renderPanel();return}
-  if(e.target.closest("#undo")){save(true);return}
+  const t=e.target.closest("[data-type]");if(t){readDraft();draft.wtype=draft.wtype===t.dataset.type?"":t.dataset.type;renderPanel();return}
+  const ab=e.target.closest("[data-act]");if(ab){act(ab.dataset.act,ab.dataset.i,ab);return}
   if(e.target.closest("#draw")){drawCard();return}
   const gc=e.target.closest("[data-gname]");if(gc){setWho(gc.dataset.gname);return}
   if(e.target.closest("#ggo")){const v=$("gname").value.trim();if(v)setWho(v);return}
@@ -601,7 +636,6 @@ document.addEventListener("change",async e=>{if(e.target.id!=="proof"||!assets||
   catch(err){const c=err&&err.code;msg=c==="too_large"?"That image is too big. Try a smaller screenshot.":c==="unsupported_type"?"Use a PNG or JPG screenshot.":c==="rate_limited"?"Slow down a sec, then try again.":"Couldn't upload. Try again in a moment."}
   uploading=false;renderPanel()});
 document.addEventListener("input",e=>{if(e.target.closest("#planner")){pDirty=true;pMsg="";if(e.target.dataset.p){clearTimeout(pTimer);pTimer=setTimeout(()=>savePlan(true),1200)}}});
-document.addEventListener("submit",e=>{e.preventDefault();save(false)});
 
 function snow(){const s=$("deco");const W=s.clientWidth,H=s.clientHeight;let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;let out="";
 for(let i=0;i<Math.round(W/18);i++){const x=rnd()*W,y=rnd()*H,z=rnd()*2+.6;out+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${z.toFixed(1)}" fill="#fff" opacity="${(.12+rnd()*.3).toFixed(2)}"/>`}
